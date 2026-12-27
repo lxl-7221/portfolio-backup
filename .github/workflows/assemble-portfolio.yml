@@ -1,0 +1,67 @@
+name: Assemble verified portfolio
+on:
+  push:
+    branches: [media-import]
+    paths: ['.github/workflows/assemble-portfolio.yml']
+permissions:
+  contents: write
+jobs:
+  assemble:
+    if: github.repository == 'lxl-7221/portfolio-backup'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify all 25 assets and publish the unchanged files on main
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin main
+          test "$(git rev-parse FETCH_HEAD)" = "34fc40de547e0f992303c0bd03951cee13ec0153"
+          snapshot="$RUNNER_TEMP/portfolio"
+          mkdir -p "$snapshot"
+          cp -r index.html mobile-2x.html LiXiaolong-Profile.pdf portfolio-media.js portfolio-media.css media "$snapshot/"
+          git switch --detach 34fc40de547e0f992303c0bd03951cee13ec0153
+          for i in 1 2 3; do
+            v="$snapshot/media/project-$i.mp4"
+            cat "$v.part0" "$v.part1" > "media-$i.tmp"
+            mv "media-$i.tmp" "$v"
+            rm "$v.part0" "$v.part1"
+          done
+          (
+            cd "$snapshot"
+            test "$(find . -type f | wc -l)" -eq 25
+            sha256sum --check <<'DIGESTS'
+          5006bd936805f310f9a95dd1332e36f5dc00636e697dced651caf0cc4ca7fb91  LiXiaolong-Profile.pdf
+          a73a6d480348f78d4a4af3b64573cc8ac129e887b12ba977bd654517901ad51f  index.html
+          856bb5a0e9fcdcc4db775780324e8816c9044f6a69a2ff3fcc896925772af33f  media/frame-1-1.jpg
+          02be3381af3f5d119dedca45afa2c416664b2375ea3dc9b9316e99dc0b40ca8e  media/frame-1-2.jpg
+          19d74620afedca2d27e9ce66147e975a2e3aa0595756195d82c56a9bb14b10b2  media/frame-1-3.jpg
+          55d7e9393af7bfe61db2aa235dc2f2af48536525de063d63ed163c127e64554d  media/frame-2-1.jpg
+          bb7c3ee83198009f428994f3bfedb901994a13d0d4a109250f4ce87e871c5c97  media/frame-2-2.jpg
+          97ff3bc32e5cbfd7aa3d49c2c495110a4cb473564f3d63e30b9d1ccc4a325d73  media/frame-2-3.jpg
+          42d48d575adb1eaac9500a7ce4c9024a11925eeab901092f0f34875f2039290b  media/hero-loop.mp4
+          8832ef25b263fefea9e3cf1b8fe67a7f31592d556402edca810e97dea60dd2a9  media/hero-reference.webp
+          5bfb92df5afd169bcf0f9083f71b21d23bf5a2c435984ac452a3ecf9c03a602e  media/portfolio-piano.mp3
+          0f45f43c6c9227e43d381f5a2e11151534fb30da235340d1154c90fc8690d4aa  media/profile-portrait.webp
+          4d1562a8ef62c2cee27aaf22d57b7033b7e263df14f398265482804e7c34598d  media/project-1-lite.mp4
+          17be3064e67bd96f1b32206b79629d151bdb0c784bf33d4ff3a12acf58f9e906  media/project-1.mp4
+          fa6ae48aefc1f874e5e6215a77506b976977b09742d1aac11140f8a58951a38a  media/project-2-lite.mp4
+          3897b9de8de2351a1425d39196bbfa2d5f5f79bbe0d9add2a80129f3b3246452  media/project-2.mp4
+          cf0fa007d9545d65ee760b03c8edf9164b291b52b3ad95a1dc2052c1146d7cb1  media/project-3-lite.mp4
+          115b62d0d59839819289823b63fe87cd4fe63876de89b7fbf1f316ff1b08d34b  media/project-3.mp4
+          d2706f689de43cd55e66204073762eae48ec63a7c9d02fbd15ad83316f6cbf6f  media/project-4-lite.mp4
+          783c4e9a4f236b069360110ac3dc18922afd42deba7bab982970551b0fc4a6ef  media/project-4.mp4
+          59ffe35ec297aa2485fd533be33f273d8bd6d187d5dd9b910a3f09c0513a385c  media/project-5-lite.mp4
+          038ff9415aaa3919295f97463023c85a6057664d20d4b640d4a366ce9a636944  media/project-5.mp4
+          a73a6d480348f78d4a4af3b64573cc8ac129e887b12ba977bd654517901ad51f  mobile-2x.html
+          e90773c0675bb1be433849da94a20705c64e5ab312ee0c3f31f793e0162ca89c  portfolio-media.css
+          956de5fe99c52c7bb38075edf53e7a5916d91420e6c53175b6b8e6d4ac0c45ad  portfolio-media.js
+          DIGESTS
+          )
+          cp -r "$snapshot"/. .
+          git add index.html mobile-2x.html LiXiaolong-Profile.pdf portfolio-media.js portfolio-media.css media
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Publish verified portfolio with original video files"
+          git push origin HEAD:refs/heads/main
